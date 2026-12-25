@@ -13,15 +13,23 @@ ktlint="$destination_dir/$ktlint_file_name"
 ktlint_custom_rules_file_name="ktlint-rules-$ktlint_custom_rules_version.jar"
 ktlint_custom_rules="$destination_dir/$ktlint_custom_rules_file_name"
 
-# Check if the files already exist in the destination directory
-if [ ! -e "$ktlint" ]; then
-  wget -qO "$ktlint" "$ktlint_url"
-  chmod +x "$ktlint"
-fi
+download() {
+  local url="$1"
+  local destination="$2"
 
-if [ ! -e "$ktlint_custom_rules" ]; then
-  wget -qO "$ktlint_custom_rules" "$ktlint_custom_rules_url"
-fi
+  [ -s "$destination" ] && return
+
+  if ! wget -nv --tries=5 --waitretry=10 --retry-connrefused --retry-on-http-error=403,429,500,502,503,504 -O "$destination.part" "$url"; then
+    rm -f "$destination.part"
+    echo "Failed to download $url" >&2
+    exit 1
+  fi
+
+  mv "$destination.part" "$destination"
+}
+
+download "$ktlint_url" "$ktlint"
+download "$ktlint_custom_rules_url" "$ktlint_custom_rules"
 
 should_format=true
 for arg in "$@"; do
